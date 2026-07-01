@@ -4,7 +4,7 @@
 
 ## Технологии
 
-- **Backend:** Python 3.10+, Django 5.0, Django REST Framework 3.15
+- **Backend:** Python 3.10+, Django 4.2.30, Django REST Framework 3.15
 - **База данных:** SQLite
 - **Frontend:** Bootstrap 5, Vanilla JS (работает с REST API)
 - **Фильтрация:** django-filter
