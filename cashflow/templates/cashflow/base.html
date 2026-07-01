@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ДДС{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    body { background: #f0f2f5; }
+    .navbar { box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+    .navbar-brand { font-weight: 700; font-size: 1.2rem; letter-spacing: -.5px; }
+    .card { border: none; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .card-header { background: #fff; font-weight: 600; border-bottom: 2px solid #e9ecef; }
+    .badge { font-size: .78em; }
+    .table > :not(caption) > * > * { vertical-align: middle; }
+    .alert-toast { position: fixed; top: 1rem; right: 1rem; z-index: 9999; min-width: 280px; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand" href="/">💰 ДДС</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMain">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item">
+          <a class="nav-link {% block nav_transactions %}{% endblock %}" href="/">
+            <i class="bi bi-list-ul me-1"></i>Транзакции
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% block nav_references %}{% endblock %}" href="/references/">
+            <i class="bi bi-journal-text me-1"></i>Справочники
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="container-fluid px-4">
+  {% block content %}{% endblock %}
+</div>
+
+<!-- Toast для уведомлений -->
+<div id="toast-container" class="alert-toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Утилиты
+  const fmt = new Intl.NumberFormat('ru-RU', {style:'currency', currency:'RUB', minimumFractionDigits:0});
+  const fmtAmt = v => fmt.format(parseFloat(v));
+  const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('ru-RU') : '';
+
+  function showToast(msg, type='success') {
+    const el = document.createElement('div');
+    el.className = `alert alert-${type} alert-dismissible fade show shadow`;
+    el.innerHTML = `${msg}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  async function apiRequest(method, url, body=null) {
+    const opts = {
+      method,
+      headers: {'Content-Type':'application/json'},
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const msg = Object.values(err).flat().join(' ') || `Ошибка ${res.status}`;
+      throw new Error(msg);
+    }
+    if (res.status === 204) return null;
+    return res.json();
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

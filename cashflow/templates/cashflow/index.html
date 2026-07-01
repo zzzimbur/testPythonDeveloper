@@ -1,0 +1,284 @@
+{% extends "cashflow/base.html" %}
+{% block title %}Транзакции — ДДС{% endblock %}
+{% block nav_transactions %}active{% endblock %}
+
+{% block content %}
+<!-- Фильтры -->
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-funnel me-2"></i>Фильтры</span>
+    <div>
+      <button class="btn btn-sm btn-outline-secondary me-2" onclick="resetFilters()">
+        <i class="bi bi-x-circle me-1"></i>Сбросить
+      </button>
+      <a href="/transactions/create/" class="btn btn-sm btn-primary">
+        <i class="bi bi-plus-lg me-1"></i>Добавить запись
+      </a>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Дата с</label>
+        <input type="date" id="f-date-from" class="form-control form-control-sm" onchange="loadTransactions()">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Дата по</label>
+        <input type="date" id="f-date-to" class="form-control form-control-sm" onchange="loadTransactions()">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Статус</label>
+        <select id="f-status" class="form-select form-select-sm" onchange="loadTransactions()">
+          <option value="">Все</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Тип</label>
+        <select id="f-type" class="form-select form-select-sm" onchange="onTypeFilterChange()">
+          <option value="">Все</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Категория</label>
+        <select id="f-category" class="form-select form-select-sm" onchange="onCategoryFilterChange()">
+          <option value="">Все</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Подкатегория</label>
+        <select id="f-subcategory" class="form-select form-select-sm" onchange="loadTransactions()">
+          <option value="">Все</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Таблица -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-table me-2"></i>Список записей</span>
+    <span id="total-count" class="text-muted small"></span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="min-width:100px">Дата</th>
+            <th>Статус</th>
+            <th>Тип</th>
+            <th>Категория</th>
+            <th>Подкатегория</th>
+            <th>Сумма</th>
+            <th>Комментарий</th>
+            <th style="width:90px"></th>
+          </tr>
+        </thead>
+        <tbody id="transactions-tbody">
+          <tr><td colspan="8" class="text-center text-muted py-4">
+            <div class="spinner-border spinner-border-sm me-2"></div>Загрузка...
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <!-- Итого -->
+  <div class="card-footer bg-white d-flex gap-4 small" id="summary-row" style="display:none!important">
+    <span>Доходы: <strong class="text-success" id="sum-income">—</strong></span>
+    <span>Расходы: <strong class="text-danger" id="sum-expense">—</strong></span>
+    <span>Баланс: <strong id="sum-balance">—</strong></span>
+  </div>
+</div>
+
+<!-- Модал подтверждения удаления -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title">Удалить запись?</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-1 text-muted small" id="delete-modal-info"></div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-sm btn-danger" id="confirm-delete-btn">Удалить</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let deleteModal;
+let pendingDeleteId = null;
+let allCategories = [];
+let allSubcategories = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+  await Promise.all([loadFilterOptions(), loadTransactions()]);
+
+  document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    try {
+      await apiRequest('DELETE', `/api/transactions/${pendingDeleteId}/`);
+      deleteModal.hide();
+      showToast('Запись удалена');
+      loadTransactions();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  });
+});
+
+async function loadFilterOptions() {
+  const [statuses, types, categories, subcats] = await Promise.all([
+    fetch('/api/statuses/').then(r => r.json()),
+    fetch('/api/types/').then(r => r.json()),
+    fetch('/api/categories/').then(r => r.json()),
+    fetch('/api/subcategories/').then(r => r.json()),
+  ]);
+
+  allCategories = categories.results || categories;
+  allSubcategories = subcats.results || subcats;
+
+  populateSelect('f-status', statuses.results || statuses);
+  populateSelect('f-type', types.results || types);
+  populateSelect('f-category', allCategories);
+  populateSelect('f-subcategory', allSubcategories);
+}
+
+function populateSelect(id, items, selected='') {
+  const sel = document.getElementById(id);
+  const prev = selected || sel.value;
+  // Оставляем первый option "Все"
+  while (sel.options.length > 1) sel.remove(1);
+  items.forEach(item => {
+    const opt = new Option(item.name, item.id);
+    if (String(item.id) === String(prev)) opt.selected = true;
+    sel.add(opt);
+  });
+}
+
+function onTypeFilterChange() {
+  const typeId = document.getElementById('f-type').value;
+  const filtered = typeId
+    ? allCategories.filter(c => String(c.transaction_type) === typeId)
+    : allCategories;
+  populateSelect('f-category', filtered);
+  // Сбросить подкатегории
+  populateSelect('f-subcategory', []);
+  loadTransactions();
+}
+
+function onCategoryFilterChange() {
+  const catId = document.getElementById('f-category').value;
+  const filtered = catId
+    ? allSubcategories.filter(s => String(s.category) === catId)
+    : allSubcategories;
+  populateSelect('f-subcategory', filtered);
+  loadTransactions();
+}
+
+function getFilterParams() {
+  const params = new URLSearchParams();
+  const map = {
+    'f-date-from':  'date_from',
+    'f-date-to':    'date_to',
+    'f-status':     'status',
+    'f-type':       'transaction_type',
+    'f-category':   'category',
+    'f-subcategory':'subcategory',
+  };
+  for (const [id, key] of Object.entries(map)) {
+    const val = document.getElementById(id).value;
+    if (val) params.set(key, val);
+  }
+  return params.toString();
+}
+
+function resetFilters() {
+  ['f-date-from','f-date-to','f-status','f-type'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  populateSelect('f-category', allCategories);
+  populateSelect('f-subcategory', allSubcategories);
+  loadTransactions();
+}
+
+async function loadTransactions() {
+  const tbody = document.getElementById('transactions-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm me-2"></div>Загрузка...</td></tr>';
+
+  try {
+    const params = getFilterParams();
+    const data = await fetch(`/api/transactions/?${params}`).then(r => r.json());
+    const transactions = data.results !== undefined ? data.results : data;
+    const count = data.count !== undefined ? data.count : transactions.length;
+
+    document.getElementById('total-count').textContent = `Записей: ${count}`;
+    renderTable(transactions);
+    renderSummary(transactions);
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">${e.message}</td></tr>`;
+  }
+}
+
+function renderTable(transactions) {
+  const tbody = document.getElementById('transactions-tbody');
+  if (!transactions.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-5">Записей не найдено</td></tr>';
+    return;
+  }
+  tbody.innerHTML = transactions.map(t => {
+    const isIncome = t.transaction_type_name === 'Пополнение';
+    const typeClass = isIncome ? 'bg-success' : 'bg-danger';
+    const amtClass = isIncome ? 'text-success' : 'text-danger';
+    const sign = isIncome ? '+' : '−';
+    return `
+    <tr>
+      <td>${fmtDate(t.date)}</td>
+      <td><span class="badge bg-secondary">${t.status_name}</span></td>
+      <td><span class="badge ${typeClass}">${t.transaction_type_name}</span></td>
+      <td>${t.category_name}</td>
+      <td class="text-muted">${t.subcategory_name}</td>
+      <td class="${amtClass} fw-bold">${sign}${fmtAmt(t.amount)}</td>
+      <td class="text-muted small" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${t.comment || ''}">${t.comment || '<span class="text-muted">—</span>'}</td>
+      <td>
+        <a href="/transactions/${t.id}/edit/" class="btn btn-sm btn-outline-primary py-0 me-1" title="Редактировать">
+          <i class="bi bi-pencil"></i>
+        </a>
+        <button class="btn btn-sm btn-outline-danger py-0" title="Удалить"
+          onclick="confirmDelete(${t.id}, '${fmtDate(t.date)} · ${t.transaction_type_name} · ${fmtAmt(t.amount)}')">
+          <i class="bi bi-trash"></i>
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderSummary(transactions) {
+  let income = 0, expense = 0;
+  transactions.forEach(t => {
+    const amt = parseFloat(t.amount);
+    if (t.transaction_type_name === 'Пополнение') income += amt;
+    else expense += amt;
+  });
+  const balance = income - expense;
+  document.getElementById('sum-income').textContent = fmtAmt(income);
+  document.getElementById('sum-expense').textContent = fmtAmt(expense);
+  const balEl = document.getElementById('sum-balance');
+  balEl.textContent = fmtAmt(balance);
+  balEl.className = balance >= 0 ? 'text-success' : 'text-danger';
+  document.getElementById('summary-row').style.display = 'flex';
+}
+
+function confirmDelete(id, info) {
+  pendingDeleteId = id;
+  document.getElementById('delete-modal-info').textContent = info;
+  deleteModal.show();
+}
+</script>
+{% endblock %}

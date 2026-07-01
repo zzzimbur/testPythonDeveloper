@@ -1,0 +1,410 @@
+{% extends "cashflow/base.html" %}
+{% block title %}Справочники — ДДС{% endblock %}
+{% block nav_references %}active{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>Управление справочниками</h5>
+</div>
+
+<!-- Вкладки -->
+<ul class="nav nav-tabs mb-3" id="refTabs">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-statuses">Статусы</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-types">Типы</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-categories">Категории</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-subcategories">Подкатегории</button></li>
+</ul>
+
+<div class="tab-content">
+
+  <!-- СТАТУСЫ -->
+  <div class="tab-pane fade show active" id="tab-statuses">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between">
+        <span>Статусы</span>
+        <button class="btn btn-sm btn-primary" onclick="openModal('status')">
+          <i class="bi bi-plus-lg me-1"></i>Добавить
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <table class="table mb-0">
+          <thead class="table-light"><tr><th>#</th><th>Название</th><th style="width:90px"></th></tr></thead>
+          <tbody id="statuses-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ТИПЫ -->
+  <div class="tab-pane fade" id="tab-types">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between">
+        <span>Типы</span>
+        <button class="btn btn-sm btn-primary" onclick="openModal('type')">
+          <i class="bi bi-plus-lg me-1"></i>Добавить
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <table class="table mb-0">
+          <thead class="table-light"><tr><th>#</th><th>Название</th><th style="width:90px"></th></tr></thead>
+          <tbody id="types-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- КАТЕГОРИИ -->
+  <div class="tab-pane fade" id="tab-categories">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between">
+        <span>Категории</span>
+        <button class="btn btn-sm btn-primary" onclick="openModal('category')">
+          <i class="bi bi-plus-lg me-1"></i>Добавить
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <table class="table mb-0">
+          <thead class="table-light">
+            <tr><th>#</th><th>Название</th><th>Тип</th><th style="width:90px"></th></tr>
+          </thead>
+          <tbody id="categories-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПОДКАТЕГОРИИ -->
+  <div class="tab-pane fade" id="tab-subcategories">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between">
+        <span>Подкатегории</span>
+        <button class="btn btn-sm btn-primary" onclick="openModal('subcategory')">
+          <i class="bi bi-plus-lg me-1"></i>Добавить
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <table class="table mb-0">
+          <thead class="table-light">
+            <tr><th>#</th><th>Название</th><th>Категория</th><th>Тип</th><th style="width:90px"></th></tr>
+          </thead>
+          <tbody id="subcategories-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /tab-content -->
+
+<!-- Универсальный модал для добавления/редактирования -->
+<div class="modal fade" id="refModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title" id="ref-modal-title">Добавить</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="ref-modal-error" class="alert alert-danger d-none"></div>
+
+        <!-- Поле имени — для всех -->
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Название <span class="text-danger">*</span></label>
+          <input type="text" id="ref-name" class="form-control" placeholder="Введите название">
+        </div>
+
+        <!-- Для категории: выбор типа -->
+        <div class="mb-3 d-none" id="ref-type-group">
+          <label class="form-label fw-semibold">Тип <span class="text-danger">*</span></label>
+          <select id="ref-type-id" class="form-select">
+            <option value="">— выберите тип —</option>
+          </select>
+        </div>
+
+        <!-- Для подкатегории: выбор типа (для фильтрации), затем категории -->
+        <div class="mb-3 d-none" id="ref-type-filter-group">
+          <label class="form-label fw-semibold">Тип (для фильтра)</label>
+          <select id="ref-type-filter" class="form-select" onchange="filterCatsByType()">
+            <option value="">— все типы —</option>
+          </select>
+        </div>
+        <div class="mb-3 d-none" id="ref-category-group">
+          <label class="form-label fw-semibold">Категория <span class="text-danger">*</span></label>
+          <select id="ref-category-id" class="form-select">
+            <option value="">— выберите категорию —</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-primary" id="ref-save-btn" onclick="saveRef()">
+          <i class="bi bi-check-lg me-1"></i>Сохранить
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модал подтверждения удаления -->
+<div class="modal fade" id="deleteRefModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title">Удалить?</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-1 text-muted small" id="del-ref-info"></div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Отмена</button>
+        <button type="button" class="btn btn-sm btn-danger" id="confirm-del-ref-btn">Удалить</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let refModal, deleteRefModal;
+let currentRefType = null;   // 'status' | 'type' | 'category' | 'subcategory'
+let currentRefId = null;     // null = создание, int = редактирование
+let pendingDelType = null;
+let pendingDelId = null;
+let allTypes = [];
+let allCategories = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  refModal = new bootstrap.Modal(document.getElementById('refModal'));
+  deleteRefModal = new bootstrap.Modal(document.getElementById('deleteRefModal'));
+
+  // Начальная загрузка всех таблиц
+  await loadAll();
+
+  document.getElementById('confirm-del-ref-btn').addEventListener('click', async () => {
+    const url = `/api/${endpointFor(pendingDelType)}/${pendingDelId}/`;
+    try {
+      await apiRequest('DELETE', url);
+      deleteRefModal.hide();
+      showToast('Запись удалена');
+      await loadAll();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  });
+});
+
+function endpointFor(type) {
+  return {status:'statuses', type:'types', category:'categories', subcategory:'subcategories'}[type];
+}
+
+async function loadAll() {
+  const [statuses, types, cats, subcats] = await Promise.all([
+    fetch('/api/statuses/').then(r => r.json()),
+    fetch('/api/types/').then(r => r.json()),
+    fetch('/api/categories/').then(r => r.json()),
+    fetch('/api/subcategories/').then(r => r.json()),
+  ]);
+  allTypes = types.results || types;
+  allCategories = cats.results || cats;
+  renderSimpleTable('statuses-tbody', statuses.results || statuses, 'status');
+  renderSimpleTable('types-tbody', types.results || types, 'type');
+  renderCategoryTable(cats.results || cats);
+  renderSubcategoryTable(subcats.results || subcats);
+}
+
+function renderSimpleTable(tbodyId, items, type) {
+  const tbody = document.getElementById(tbodyId);
+  if (!items.length) {
+    tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Нет записей</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map(item => `
+    <tr>
+      <td class="text-muted">${item.id}</td>
+      <td>${item.name}</td>
+      <td>${actionBtns(type, item.id, item.name)}</td>
+    </tr>`).join('');
+}
+
+function renderCategoryTable(items) {
+  const tbody = document.getElementById('categories-tbody');
+  if (!items.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">Нет записей</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map(item => `
+    <tr>
+      <td class="text-muted">${item.id}</td>
+      <td>${item.name}</td>
+      <td><span class="badge bg-primary">${item.transaction_type_name}</span></td>
+      <td>${actionBtns('category', item.id, item.name)}</td>
+    </tr>`).join('');
+}
+
+function renderSubcategoryTable(items) {
+  const tbody = document.getElementById('subcategories-tbody');
+  if (!items.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Нет записей</td></tr>';
+    return;
+  }
+  const catMap = Object.fromEntries(allCategories.map(c => [c.id, c]));
+  const typeMap = Object.fromEntries(allTypes.map(t => [t.id, t.name]));
+  tbody.innerHTML = items.map(item => {
+    const cat = catMap[item.category] || {};
+    const typeName = typeMap[item.transaction_type_id] || '';
+    return `
+    <tr>
+      <td class="text-muted">${item.id}</td>
+      <td>${item.name}</td>
+      <td>${cat.name || item.category_name}</td>
+      <td><span class="badge bg-primary">${typeName}</span></td>
+      <td>${actionBtns('subcategory', item.id, item.name)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function actionBtns(type, id, name) {
+  return `
+    <button class="btn btn-sm btn-outline-primary py-0 me-1" onclick="openModal('${type}', ${id})">
+      <i class="bi bi-pencil"></i>
+    </button>
+    <button class="btn btn-sm btn-outline-danger py-0" onclick="confirmDelRef('${type}', ${id}, '${name}')">
+      <i class="bi bi-trash"></i>
+    </button>`;
+}
+
+async function openModal(type, id = null) {
+  currentRefType = type;
+  currentRefId = id;
+
+  // Сброс формы
+  document.getElementById('ref-name').value = '';
+  document.getElementById('ref-modal-error').classList.add('d-none');
+  ['ref-type-group','ref-type-filter-group','ref-category-group'].forEach(g =>
+    document.getElementById(g).classList.add('d-none'));
+
+  // Заголовок
+  const labels = {status:'Статус', type:'Тип', category:'Категория', subcategory:'Подкатегория'};
+  document.getElementById('ref-modal-title').textContent =
+    `${id ? 'Редактировать' : 'Добавить'} — ${labels[type]}`;
+
+  // Специфичные поля
+  if (type === 'category') {
+    document.getElementById('ref-type-group').classList.remove('d-none');
+    const sel = document.getElementById('ref-type-id');
+    sel.innerHTML = '<option value="">— выберите тип —</option>';
+    allTypes.forEach(t => sel.add(new Option(t.name, t.id)));
+  }
+  if (type === 'subcategory') {
+    document.getElementById('ref-type-filter-group').classList.remove('d-none');
+    document.getElementById('ref-category-group').classList.remove('d-none');
+    const typeSel = document.getElementById('ref-type-filter');
+    typeSel.innerHTML = '<option value="">— все типы —</option>';
+    allTypes.forEach(t => typeSel.add(new Option(t.name, t.id)));
+    fillCatSelect(allCategories);
+  }
+
+  // Если редактирование — заполнить поля текущими данными
+  if (id) {
+    try {
+      const data = await fetch(`/api/${endpointFor(type)}/${id}/`).then(r => r.json());
+      document.getElementById('ref-name').value = data.name;
+      if (type === 'category') {
+        document.getElementById('ref-type-id').value = data.transaction_type;
+      }
+      if (type === 'subcategory') {
+        // Установить тип-фильтр, перефильтровать категории, выбрать нужную
+        const cat = allCategories.find(c => c.id === data.category);
+        if (cat) {
+          document.getElementById('ref-type-filter').value = cat.transaction_type;
+          filterCatsByType(cat.transaction_type);
+        }
+        document.getElementById('ref-category-id').value = data.category;
+      }
+    } catch (e) {
+      showToast('Ошибка загрузки: ' + e.message, 'danger');
+    }
+  }
+
+  refModal.show();
+  setTimeout(() => document.getElementById('ref-name').focus(), 300);
+}
+
+function fillCatSelect(cats, selectedId = null) {
+  const sel = document.getElementById('ref-category-id');
+  sel.innerHTML = '<option value="">— выберите категорию —</option>';
+  cats.forEach(c => {
+    const opt = new Option(c.name, c.id);
+    if (selectedId && c.id === parseInt(selectedId)) opt.selected = true;
+    sel.add(opt);
+  });
+}
+
+function filterCatsByType(typeId = null) {
+  const tid = typeId || document.getElementById('ref-type-filter').value;
+  const filtered = tid
+    ? allCategories.filter(c => String(c.transaction_type) === String(tid))
+    : allCategories;
+  fillCatSelect(filtered);
+}
+
+async function saveRef() {
+  const errEl = document.getElementById('ref-modal-error');
+  errEl.classList.add('d-none');
+
+  const name = document.getElementById('ref-name').value.trim();
+  if (!name) {
+    errEl.textContent = 'Введите название.';
+    errEl.classList.remove('d-none');
+    return;
+  }
+
+  const payload = {name};
+
+  if (currentRefType === 'category') {
+    const typeId = document.getElementById('ref-type-id').value;
+    if (!typeId) {
+      errEl.textContent = 'Выберите тип.';
+      errEl.classList.remove('d-none');
+      return;
+    }
+    payload.transaction_type = parseInt(typeId);
+  }
+
+  if (currentRefType === 'subcategory') {
+    const catId = document.getElementById('ref-category-id').value;
+    if (!catId) {
+      errEl.textContent = 'Выберите категорию.';
+      errEl.classList.remove('d-none');
+      return;
+    }
+    payload.category = parseInt(catId);
+  }
+
+  const url = currentRefId
+    ? `/api/${endpointFor(currentRefType)}/${currentRefId}/`
+    : `/api/${endpointFor(currentRefType)}/`;
+  const method = currentRefId ? 'PUT' : 'POST';
+
+  const btn = document.getElementById('ref-save-btn');
+  btn.disabled = true;
+  try {
+    await apiRequest(method, url, payload);
+    refModal.hide();
+    showToast(currentRefId ? 'Запись обновлена' : 'Запись добавлена');
+    await loadAll();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('d-none');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function confirmDelRef(type, id, name) {
+  pendingDelType = type;
+  pendingDelId = id;
+  document.getElementById('del-ref-info').textContent = `«${name}»`;
+  deleteRefModal.show();
+}
+</script>
+{% endblock %}
